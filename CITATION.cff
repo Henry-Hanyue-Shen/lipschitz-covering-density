@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite the paper."
+title: "Covering Density and the Least Number of Samples in Lipschitz Minimization"
+authors:
+  - family-names: Shen
+    given-names: "Henry H."
+    affiliation: "Stevens Institute of Technology"
+license: MIT
+repository-code: "https://github.com/Henry-Hanyue-Shen/lipschitz-covering-density"
