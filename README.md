@@ -5,7 +5,7 @@ Lipschitz Minimization* by Henry H. Shen.
 
 Let `f` be an `M`-Lipschitz function on a box `D` with a Lipschitz gradient and all minimizers in the
 interior, and let `m` be its minimum. The paper proves that the least number `N_f(ε)` of samples that
-guarantee the minimum within `ε` satisfies
+guarantee a point within `ε` of the minimum satisfies
 
 ```
 N_f(ε) / J_ε → ν   as ε → 0,     J_ε = ∫_D (M / (f − m + ε))^d dx,
@@ -18,17 +18,17 @@ deterministic method, which knows only `D`, the norm, `M` and `ε`, attains this
 
 The paper treats every `ℓ_p` norm with `1 ≤ p ≤ ∞`, in every dimension `d ≥ 1`. The Lean proofs hold
 for every norm that is monotone in the absolute values of the coordinates and lies between the sup
-norm and the `ℓ_1` norm (`BoxNorm`). The names ending in `_lp` (real `p ≥ 1`) and `_sup` (`p = ∞`) are
-the statements of the paper written out. All names are in the namespace `CoveringDensity`.
+norm and the `ℓ_1` norm (`BoxNorm`). The names ending in `_lp` (real `p ≥ 1`) and `_sup` (`p = ∞`)
+specialize the results to the norms of the paper. All names are in the namespace `CoveringDensity`.
 
 | Paper | Statement | Lean name | File |
 |---|---|---|---|
-| Theorem 1 | One sequential method, chosen before `f`, stops and returns a point within `ε` for every `M`-Lipschitz function. Its number of samples and `N_f(ε)`, divided by `J_ε`, both tend to `ν` | `main_theorem`, `main_theorem_lp`, `main_theorem_sup` | `MainTheorem.lean` |
+| Theorem 1 | One sequential method, chosen before `f`, stops and returns a point within `ε` for every `M`-Lipschitz function. For every `f` with a Lipschitz gradient and interior minimizers, its number of samples and `N_f(ε)`, divided by `J_ε`, both tend to `ν` | `main_theorem`, `main_theorem_lp`, `main_theorem_sup` | `MainTheorem.lean` |
 | Corollary 2 | The asymptotic number of samples for finitely many nondegenerate minimizers | `nondegenerate_minimizers`, `nondegenerate_minimizers_lp`, `nondegenerate_minimizers_sup` | `MainTheorem.lean` |
 | Corollary 2, `d = 1` | `N_f(ε) √ε → π M / √(2 f''(x_*))` | `one_variable` | `MainTheorem.lean` |
 | Section II | Samples fixed in advance need at least `ν \|D\| (M/ε)^d − 1` points | `fixed_sample_bound` | `FixedSamples.lean` |
 | Section II | `n(T)/T^d → ν` and `ν > 0` | `covering_constant` | `Base.lean` |
-| Section II | `ν = 2^{-d}` for the sup norm, `ν = 1/2` for every norm with `d = 1` and for the `ℓ_1` norm with `d = 2` | `nu_supNorm`, `nu_dim_one`, `nu_two` | `CoveringConstant.lean` |
+| Section II | `ν = 2^{-d}` for the sup norm, `ν = 1/2` for `d = 1` and for the `ℓ_1` norm with `d = 2` | `nu_supNorm`, `nu_dim_one`, `nu_two` | `CoveringConstant.lean` |
 | Section III | Lower bound for every valid set of samples | `lower_bound` | `Base.lean` |
 | Section IV | The method of steps 1 to 3 as a sequential rule that sees `f` only through past values | `method_run`, `method_guarantee` | `MethodRun.lean` |
 | Section IV | Upper bound for the number of samples of the method | `method_count_le` | `CountBound.lean` |
