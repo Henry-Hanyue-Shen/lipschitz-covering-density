@@ -1,4 +1,6 @@
+import CoveringDensity.Norm
 import CoveringDensity.Base
+import CoveringDensity.CoveringConstant
 import CoveringDensity.Asymptotics
 import CoveringDensity.Descent
 import CoveringDensity.Sequential

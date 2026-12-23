@@ -12,21 +12,23 @@ N_f(ε) / J_ε → ν   as ε → 0,     J_ε = ∫_D (M / (f − m + ε))^d dx,
 ```
 
 where `ν` is the least number of unit balls per unit volume in a covering of the space, and that one
-deterministic method, which knows only `D`, `M` and `ε`, attains this number.
+deterministic method, which knows only `D`, the norm, `M` and `ε`, attains this number to first order.
 
 ## Main statements
 
-The paper treats every `ℓ_p` norm with `1 ≤ p ≤ ∞`. The Lean statements are for the `ℓ_1` norm, in
-every dimension `d ≥ 1`. All names are in the namespace `CoveringDensity`.
+The paper treats every `ℓ_p` norm with `1 ≤ p ≤ ∞`, in every dimension `d ≥ 1`. The Lean proofs hold
+for every norm that is monotone in the absolute values of the coordinates and lies between the sup
+norm and the `ℓ_1` norm (`BoxNorm`). The names ending in `_lp` (real `p ≥ 1`) and `_sup` (`p = ∞`) are
+the statements of the paper written out. All names are in the namespace `CoveringDensity`.
 
 | Paper | Statement | Lean name | File |
 |---|---|---|---|
-| Theorem 1 | One sequential method, chosen before `f`, stops and returns a point within `ε` for every `M`-Lipschitz function. Its number of samples and `N_f(ε)`, divided by `J_ε`, both tend to `ν` | `main_theorem` | `MainTheorem.lean` |
-| Corollary 2 | The asymptotic number of samples for finitely many nondegenerate minimizers | `nondegenerate_minimizers` | `MainTheorem.lean` |
+| Theorem 1 | One sequential method, chosen before `f`, stops and returns a point within `ε` for every `M`-Lipschitz function. Its number of samples and `N_f(ε)`, divided by `J_ε`, both tend to `ν` | `main_theorem`, `main_theorem_lp`, `main_theorem_sup` | `MainTheorem.lean` |
+| Corollary 2 | The asymptotic number of samples for finitely many nondegenerate minimizers | `nondegenerate_minimizers`, `nondegenerate_minimizers_lp`, `nondegenerate_minimizers_sup` | `MainTheorem.lean` |
 | Corollary 2, `d = 1` | `N_f(ε) √ε → π M / √(2 f''(x_*))` | `one_variable` | `MainTheorem.lean` |
 | Section II | Samples fixed in advance need at least `ν \|D\| (M/ε)^d − 1` points | `fixed_sample_bound` | `FixedSamples.lean` |
-| Section II | `n(T)/T^d → ν`, `ν > 0`, and the volume bound `ν ≥ d!/2^d` | `covering_constant` | `Base.lean` |
-| Section II | `ν = 1/2` for `d = 1` and `d = 2` | `nu_one`, `nu_two` | `Base.lean` |
+| Section II | `n(T)/T^d → ν` and `ν > 0` | `covering_constant` | `Base.lean` |
+| Section II | `ν = 2^{-d}` for the sup norm, `ν = 1/2` for every norm with `d = 1` and for the `ℓ_1` norm with `d = 2` | `nu_supNorm`, `nu_dim_one`, `nu_two` | `CoveringConstant.lean` |
 | Section III | Lower bound for every valid set of samples | `lower_bound` | `Base.lean` |
 | Section IV | The method of steps 1 to 3 as a sequential rule that sees `f` only through past values | `method_run`, `method_guarantee` | `MethodRun.lean` |
 | Section IV | Upper bound for the number of samples of the method | `method_count_le` | `CountBound.lean` |
@@ -37,6 +39,7 @@ every dimension `d ≥ 1`. All names are in the namespace `CoveringDensity`.
 
 | File | Contents |
 |---|---|
+| `Norm.lean`, `CoveringConstant.lean` | Norms, values of `ν` |
 | `Base.lean` | Covering constant, setting, lower bound |
 | `Descent.lean`, `Asymptotics.lean` | Slope bound near the minimizers, limits of the parameters |
 | `Sequential.lean`, `Method.lean`, `Parameters.lean` | Sequential methods, cells and the three steps, the parameters of equation (6) |
@@ -45,7 +48,9 @@ every dimension `d ≥ 1`. All names are in the namespace `CoveringDensity`.
 | `Laplace.lean`, `Corollary.lean`, `FixedSamples.lean` | Limit of the integral, Corollary 2, samples fixed in advance |
 | `LimitOfCount.lean`, `MainTheorem.lean` | Theorem 1 and Corollary 2 |
 
-The 20 files have 5,838 lines and 315 theorems and lemmas. No file contains `sorry`.
+The 22 files have 6,295 lines and 344 theorems and lemmas. No file contains `sorry`. The value
+`ν = 2/√27` for the Euclidean plane, the planar formula for `ν` and the upper bound for `ν` in high
+dimension are quoted from the literature in the paper and are not part of the Lean files.
 
 `numerics/` holds the Rust program that draws Fig. 1 of the paper. It uses the standard library only.
 

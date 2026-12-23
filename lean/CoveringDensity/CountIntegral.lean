@@ -1,6 +1,6 @@
 import CoveringDensity.CountLeaves
 
-/-! Count of evaluations, block 4: integrals of R^(-d) over the (disjoint) leaves of level > n0. -/
+/-! Count of evaluations, block 4: integrals of R^(-d) over the (disjoint) leaves nm of level > n0. -/
 
 open MeasureTheory Set Filter Topology
 
@@ -9,17 +9,17 @@ namespace CoveringDensity
 section C4
 open scoped Classical
 
-variable {d : ℕ} {a b : Fin d → ℝ} {f : (Fin d → ℝ) → ℝ} {M K ε A η T τ τf r0 : ℝ} {n0 : ℕ}
+variable {d : ℕ} {nm : BoxNorm d} {a b : Fin d → ℝ} {f : (Fin d → ℝ) → ℝ} {M K ε A η T τ τf r0 : ℝ} {n0 : ℕ}
 
 namespace Good
 
-variable (G : Good a b f M K ε A η T τ τf r0 n0)
+variable (G : Good nm a b f M K ε A η T τ τf r0 n0)
 include G
 
 /-- on a leaf of level > n0:  |Q| / ((1+3η/2)ρ)^d ≤ ∫_Q R^(-d) -/
-theorem leaf_int_lower {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ leaves a b M ε A n0 f (k + 1)) :
+theorem leaf_int_lower {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ leaves nm a b M ε A n0 f (k + 1)) :
     ∏ i, (cside a b (n0 + (k + 1)) i /
-        ((1 + 3 * η / 2) * rho a b M ε f (n0 + (k + 1)) j (bet a b M ε A n0 f (k + 1)))) ≤
+        ((1 + 3 * η / 2) * rho a b M ε f (n0 + (k + 1)) j (bet nm a b M ε A n0 f (k + 1)))) ≤
       ∫ y in cellO a b (n0 + (k + 1)) j, (Rf a b f M ε y ^ d)⁻¹ := by
   have hab := G.hab
   have hjA := leaves_subset _ hj
@@ -27,7 +27,7 @@ theorem leaf_int_lower {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ leaves a b M ε
   have hρ := G.rho_pos hjA
   have hη0 := G.hη0
   have hR := (G.leaf_succ hj).2.2
-  generalize rho a b M ε f (n0 + (k + 1)) j (bet a b M ε A n0 f (k + 1)) = ρ at *
+  generalize rho a b M ε f (n0 + (k + 1)) j (bet nm a b M ε A n0 f (k + 1)) = ρ at *
   have hc : 0 < (1 + 3 * η / 2) * ρ := by positivity
   have hsub : cellO a b (n0 + (k + 1)) j ⊆ Icc a b :=
     (cellO_subset_cell _ _).trans (cell_subset hab hjv)
@@ -48,15 +48,15 @@ theorem leaf_int_lower {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ leaves a b M ε
         exact inv_anti₀ (pow_pos hpos d)
           (pow_le_pow_left₀ hpos.le (hR x (cellO_subset_cell _ _ hx)) d)
 
-/-- the leaves of level > n0 are disjoint: their integrals sum to at most J -/
+/-- the leaves nm of level > n0 are disjoint: their integrals sum to at most J -/
 theorem leaf_ints_le (N : ℕ) :
-    ∑ k ∈ Finset.range N, ∑ j ∈ leaves a b M ε A n0 f (k + 1),
+    ∑ k ∈ Finset.range N, ∑ j ∈ leaves nm a b M ε A n0 f (k + 1),
       ∫ y in cellO a b (n0 + (k + 1)) j, (Rf a b f M ε y ^ d)⁻¹ ≤ Jint a b f M ε := by
   have hab := G.hab
   let S : Finset (Σ _ : ℕ, (Fin d → ℕ)) :=
-    (Finset.range N).sigma (fun k => leaves a b M ε A n0 f (k + 1))
+    (Finset.range N).sigma (fun k => leaves nm a b M ε A n0 f (k + 1))
   let s : (Σ _ : ℕ, (Fin d → ℕ)) → Set (Fin d → ℝ) := fun x => cellO a b (n0 + (x.1 + 1)) x.2
-  have hmem : ∀ x ∈ S, x.2 ∈ leaves a b M ε A n0 f (x.1 + 1) := by
+  have hmem : ∀ x ∈ S, x.2 ∈ leaves nm a b M ε A n0 f (x.1 + 1) := by
     intro x hx
     exact (Finset.mem_sigma.1 hx).2
   have hsub : ∀ x ∈ S, s x ⊆ Icc a b := by
@@ -80,10 +80,10 @@ theorem leaf_ints_le (N : ℕ) :
     rfl
   have hint : ∀ x ∈ S, IntegrableOn (fun y => (Rf a b f M ε y ^ d)⁻¹) (s x) :=
     fun x hx => (G.hyp.integrableOn_g G.hε).mono_set (hsub x hx)
-  calc ∑ k ∈ Finset.range N, ∑ j ∈ leaves a b M ε A n0 f (k + 1),
+  calc ∑ k ∈ Finset.range N, ∑ j ∈ leaves nm a b M ε A n0 f (k + 1),
         ∫ y in cellO a b (n0 + (k + 1)) j, (Rf a b f M ε y ^ d)⁻¹
       = ∑ x ∈ S, ∫ y in s x, (Rf a b f M ε y ^ d)⁻¹ :=
-        Finset.sum_sigma' (Finset.range N) (fun k => leaves a b M ε A n0 f (k + 1))
+        Finset.sum_sigma' (Finset.range N) (fun k => leaves nm a b M ε A n0 f (k + 1))
           (fun k j => ∫ y in cellO a b (n0 + (k + 1)) j, (Rf a b f M ε y ^ d)⁻¹)
     _ = ∫ y in ⋃ x ∈ S, s x, (Rf a b f M ε y ^ d)⁻¹ :=
         (integral_biUnion_finset S hmeas hdisj hint).symm

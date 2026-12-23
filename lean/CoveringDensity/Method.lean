@@ -9,13 +9,13 @@ namespace CoveringDensity
 
 section Cells
 
-variable {d : ℕ} (a b : Fin d → ℝ)
+variable {d : ℕ} (nm : BoxNorm d) (a b : Fin d → ℝ)
 
-/-- Δ = Σ_k (b_k − a_k) -/
-def Del : ℝ := ∑ k, (b k - a k)
+/-- Δ = ‖b − a‖, the norm of the vector of the side lengths -/
+def Del : ℝ := nm.N (b - a)
 
-/-- h_n = 2^{-n} Δ/2 (half-diameter of a level-n cell in d1) -/
-noncomputable def hl (n : ℕ) : ℝ := Del a b / 2 / 2 ^ n
+/-- h_n = 2^{-n} Δ/2 (half-diameter of a level-n cell in the norm) -/
+noncomputable def hl (n : ℕ) : ℝ := Del nm a b / 2 / 2 ^ n
 
 /-- side of a level-n cell in coordinate k -/
 noncomputable def cside (n : ℕ) (k : Fin d) : ℝ := (b k - a k) / 2 ^ n
@@ -42,7 +42,7 @@ def children (j : Fin d → ℕ) : Finset (Fin d → ℕ) :=
 noncomputable def idx (n : ℕ) (x : Fin d → ℝ) : Fin d → ℕ :=
   fun k => min ⌊(x k - a k) / cside a b n k⌋₊ (2 ^ n - 1)
 
-variable {a b}
+variable {nm} {a b}
 
 theorem cside_pos (hab : ∀ k, a k < b k) (n : ℕ) (k : Fin d) : 0 < cside a b n k :=
   div_pos (sub_pos.2 (hab k)) (by positivity)
@@ -199,16 +199,18 @@ theorem idx_of_mem_cellO (hab : ∀ k, a k < b k) {n : ℕ} {j : Fin d → ℕ} 
   simp only [idx, hfl]
   have := hj k; omega
 
-theorem d1_ctr_le {n : ℕ} {j : Fin d → ℕ} (_hab : ∀ k, a k < b k) {x : Fin d → ℝ}
-    (hx : x ∈ cell a b n j) : d1 x (ctr a b n j) ≤ hl a b n := by
-  unfold d1 hl Del
-  rw [Finset.sum_div, Finset.sum_div]
-  refine Finset.sum_le_sum fun k _ => ?_
+theorem ndist_ctr_le {n : ℕ} {j : Fin d → ℕ} (hab : ∀ k, a k < b k) {x : Fin d → ℝ}
+    (hx : x ∈ cell a b n j) : ndist nm x (ctr a b n j) ≤ hl nm a b n := by
+  have e : hl nm a b n = nm.N ((1 / 2 / 2 ^ n : ℝ) • (b - a)) := by
+    unfold hl Del; rw [nm.smul', abs_of_pos (by positivity)]; ring
+  rw [e]
+  refine ndist_le_of_abs_le nm fun k => ?_
   have h1 := hx.1 k; have h2 := hx.2 k
   simp only [clo, chi] at h1 h2
-  simp only [ctr]
-  have e : (b k - a k) / 2 / 2 ^ n = cside a b n k / 2 := by unfold cside; ring
-  rw [e, abs_le]; constructor <;> linarith
+  simp only [ctr, Pi.smul_apply, Pi.sub_apply, smul_eq_mul]
+  have hc := cside_pos hab n k
+  have e2 : 1 / 2 / 2 ^ n * (b k - a k) = cside a b n k / 2 := by unfold cside; ring
+  rw [e2, abs_of_pos (by positivity : (0 : ℝ) < cside a b n k / 2), abs_le]; constructor <;> linarith
 
 theorem ctr_mem_cell (hab : ∀ k, a k < b k) (n : ℕ) (j : Fin d → ℕ) : ctr a b n j ∈ cell a b n j := by
   constructor <;> intro k <;> simp only [ctr, clo, chi] <;> nlinarith [cside_pos hab n k]
@@ -233,20 +235,21 @@ theorem child_cell_subset (hab : ∀ k, a k < b k) {n : ℕ} {j j' : Fin d → �
       exact_mod_cast this
     nlinarith [cside_pos hab n k]
 
-theorem d1_ctr_child (hab : ∀ k, a k < b k) {n : ℕ} {j j' : Fin d → ℕ} (h : j' ∈ children j) :
-    d1 (ctr a b (n + 1) j') (ctr a b n j) = hl a b (n + 1) := by
+theorem ndist_ctr_child (hab : ∀ k, a k < b k) {n : ℕ} {j j' : Fin d → ℕ} (h : j' ∈ children j) :
+    ndist nm (ctr a b (n + 1) j') (ctr a b n j) = hl nm a b (n + 1) := by
   have hj := mem_children.1 h
-  unfold d1 hl Del
-  rw [Finset.sum_div, Finset.sum_div]
-  refine Finset.sum_congr rfl fun k _ => ?_
+  have e : hl nm a b (n + 1) = nm.N ((1 / 2 / 2 ^ (n + 1) : ℝ) • (b - a)) := by
+    unfold hl Del; rw [nm.smul', abs_of_pos (by positivity)]; ring
+  rw [e]; unfold ndist
+  refine nm.congr_abs fun k => ?_
   have hk : (j' k : ℝ) = 2 * j k + (j' k % 2 : ℕ) := by
     have := hj k; exact_mod_cast (by omega : j' k = 2 * j k + j' k % 2)
-  simp only [ctr]
+  simp only [ctr, Pi.smul_apply, Pi.sub_apply, smul_eq_mul]
   rw [cside_succ, hk]
   have hc := cside_pos hab n k
-  have e : (b k - a k) / 2 / 2 ^ (n + 1) = cside a b n k / 4 := by
+  have e2 : 1 / 2 / 2 ^ (n + 1) * (b k - a k) = cside a b n k / 4 := by
     unfold cside; rw [pow_succ]; ring
-  rw [e]
+  rw [e2, abs_of_pos (by positivity : (0 : ℝ) < cside a b n k / 4)]
   rcases Nat.mod_two_eq_zero_or_one (j' k) with h0 | h0 <;> rw [h0] <;> push_cast
   · rw [show a k + (2 * j k + 0 + 1 / 2) * (cside a b n k / 2) - (a k + (j k + 1 / 2) * cside a b n k)
       = -(cside a b n k / 4) by ring, abs_neg, abs_of_pos (by positivity)]
@@ -259,26 +262,25 @@ theorem cellO_disjoint (hab : ∀ k, a k < b k) {n : ℕ} {j j' : Fin d → ℕ}
   intro x hx hx'
   exact hne ((idx_of_mem_cellO hab hj hx).symm.trans (idx_of_mem_cellO hab hj' hx'))
 
-theorem hl_succ (n : ℕ) : hl a b (n + 1) = hl a b n / 2 := by
+theorem hl_succ (n : ℕ) : hl nm a b (n + 1) = hl nm a b n / 2 := by
   unfold hl; rw [pow_succ]; field_simp
 
-theorem hl_pos (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (n : ℕ) : 0 < hl a b n := by
+theorem hl_pos (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (n : ℕ) : 0 < hl nm a b n := by
   unfold hl Del
-  have : 0 < ∑ k, (b k - a k) :=
-    Finset.sum_pos (fun k _ => sub_pos.2 (hab k)) ⟨⟨0, hd⟩, Finset.mem_univ _⟩
+  have : 0 < nm.N (b - a) :=
+    lt_of_lt_of_le (abs_pos.2 (sub_pos.2 (hab ⟨0, hd⟩)).ne') (nm.abs_le' (b - a) ⟨0, hd⟩)
   positivity
 
 theorem hl_anti (n n' : ℕ) (h : n ≤ n') (hab : ∀ k, a k < b k) (hd : 1 ≤ d) :
-    hl a b n' ≤ hl a b n := by
-  have hD : 0 < Del a b / 2 := by have := hl_pos hab hd 0; simpa [hl] using this
+    hl nm a b n' ≤ hl nm a b n := by
+  have hD : 0 < Del nm a b / 2 := by have := hl_pos (nm := nm) hab hd 0; simpa [hl] using this
   unfold hl
   exact div_le_div_of_nonneg_left hD.le (by positivity) (pow_le_pow_right₀ (by norm_num) h)
 
-theorem cside_le_hl (n : ℕ) (k : Fin d) (hab : ∀ k, a k < b k) : cside a b n k ≤ 2 * hl a b n := by
+theorem cside_le_hl (n : ℕ) (k : Fin d) (_hab : ∀ k, a k < b k) : cside a b n k ≤ 2 * hl nm a b n := by
   unfold cside hl Del
-  have : b k - a k ≤ ∑ k, (b k - a k) :=
-    Finset.single_le_sum (f := fun k => b k - a k) (fun i _ => (sub_pos.2 (hab i)).le) (Finset.mem_univ k)
-  rw [show 2 * ((∑ k, (b k - a k)) / 2 / 2 ^ n) = (∑ k, (b k - a k)) / 2 ^ n by ring]
+  have : b k - a k ≤ nm.N (b - a) := (le_abs_self _).trans (nm.abs_le' (b - a) k)
+  rw [show 2 * (nm.N (b - a) / 2 / 2 ^ n) = nm.N (b - a) / 2 ^ n by ring]
   exact div_le_div_of_nonneg_right this (by positivity)
 
 end Cells
@@ -290,7 +292,7 @@ section Phase1
 
 open scoped Classical
 
-variable {d : ℕ} (a b : Fin d → ℝ) (M ε A : ℝ) (n0 : ℕ) (f : (Fin d → ℝ) → ℝ)
+variable {d : ℕ} (nm : BoxNorm d) (a b : Fin d → ℝ) (M ε A : ℝ) (n0 : ℕ) (f : (Fin d → ℝ) → ℝ)
 
 /-- ρ_Q = (f(c) − β + ε)/M -/
 noncomputable def rho (n : ℕ) (j : Fin d → ℕ) (β : ℝ) : ℝ := (f (ctr a b n j) - β + ε) / M
@@ -300,77 +302,77 @@ noncomputable def P1 : ℕ → Finset (Fin d → ℕ) × ℝ
   | 0 => (allCells n0, (allCells n0).fold min (f (ctr a b n0 0)) (fun j => f (ctr a b n0 j)))
   | k + 1 =>
     let p := P1 k
-    let sp := p.1.filter (fun j => ¬ hl a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j p.2)
+    let sp := p.1.filter (fun j => ¬ hl nm a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j p.2)
     let act := sp.biUnion children
     (act, act.fold min p.2 (fun j => f (ctr a b (n0 + k + 1) j)))
 
-noncomputable def Act (k : ℕ) : Finset (Fin d → ℕ) := (P1 a b M ε A n0 f k).1
-noncomputable def bet (k : ℕ) : ℝ := (P1 a b M ε A n0 f k).2
+noncomputable def Act (k : ℕ) : Finset (Fin d → ℕ) := (P1 nm a b M ε A n0 f k).1
+noncomputable def bet (k : ℕ) : ℝ := (P1 nm a b M ε A n0 f k).2
 noncomputable def splitC (k : ℕ) : Finset (Fin d → ℕ) :=
-  (Act a b M ε A n0 f k).filter
-    (fun j => ¬ hl a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k))
+  (Act nm a b M ε A n0 f k).filter
+    (fun j => ¬ hl nm a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k))
 noncomputable def leaves (k : ℕ) : Finset (Fin d → ℕ) :=
-  (Act a b M ε A n0 f k).filter
-    (fun j => hl a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k))
+  (Act nm a b M ε A n0 f k).filter
+    (fun j => hl nm a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k))
 
 /-- number of Phase-1 levels -/
-noncomputable def K1 : ℕ := sInf {k | Act a b M ε A n0 f k = ∅}
+noncomputable def K1 : ℕ := sInf {k | Act nm a b M ε A n0 f k = ∅}
 
-variable {a b M ε A n0 f}
+variable {nm} {a b M ε A n0 f}
 
-theorem Act_zero : Act a b M ε A n0 f 0 = allCells n0 := rfl
+theorem Act_zero : Act nm a b M ε A n0 f 0 = allCells n0 := rfl
 
-theorem Act_succ (k : ℕ) : Act a b M ε A n0 f (k + 1) = (splitC a b M ε A n0 f k).biUnion children := rfl
+theorem Act_succ (k : ℕ) : Act nm a b M ε A n0 f (k + 1) = (splitC nm a b M ε A n0 f k).biUnion children := rfl
 
-theorem bet_zero : bet a b M ε A n0 f 0 =
+theorem bet_zero : bet nm a b M ε A n0 f 0 =
     (allCells n0).fold min (f (ctr a b n0 0)) (fun j => f (ctr a b n0 j)) := rfl
 
-theorem bet_succ (k : ℕ) : bet a b M ε A n0 f (k + 1) =
-    (Act a b M ε A n0 f (k + 1)).fold min (bet a b M ε A n0 f k)
+theorem bet_succ (k : ℕ) : bet nm a b M ε A n0 f (k + 1) =
+    (Act nm a b M ε A n0 f (k + 1)).fold min (bet nm a b M ε A n0 f k)
       (fun j => f (ctr a b (n0 + k + 1) j)) := rfl
 
 theorem mem_Act_succ {k : ℕ} {j' : Fin d → ℕ} :
-    j' ∈ Act a b M ε A n0 f (k + 1) ↔ ∃ j ∈ splitC a b M ε A n0 f k, j' ∈ children j := by
+    j' ∈ Act nm a b M ε A n0 f (k + 1) ↔ ∃ j ∈ splitC nm a b M ε A n0 f k, j' ∈ children j := by
   rw [Act_succ, Finset.mem_biUnion]
 
-theorem splitC_subset (k : ℕ) : splitC a b M ε A n0 f k ⊆ Act a b M ε A n0 f k :=
+theorem splitC_subset (k : ℕ) : splitC nm a b M ε A n0 f k ⊆ Act nm a b M ε A n0 f k :=
   Finset.filter_subset _ _
 
-theorem leaves_subset (k : ℕ) : leaves a b M ε A n0 f k ⊆ Act a b M ε A n0 f k :=
+theorem leaves_subset (k : ℕ) : leaves nm a b M ε A n0 f k ⊆ Act nm a b M ε A n0 f k :=
   Finset.filter_subset _ _
 
-theorem mem_leaves {k : ℕ} {j : Fin d → ℕ} : j ∈ leaves a b M ε A n0 f k ↔
-    j ∈ Act a b M ε A n0 f k ∧ hl a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k) :=
+theorem mem_leaves {k : ℕ} {j : Fin d → ℕ} : j ∈ leaves nm a b M ε A n0 f k ↔
+    j ∈ Act nm a b M ε A n0 f k ∧ hl nm a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k) :=
   Finset.mem_filter
 
-theorem mem_splitC {k : ℕ} {j : Fin d → ℕ} : j ∈ splitC a b M ε A n0 f k ↔
-    j ∈ Act a b M ε A n0 f k ∧ ¬ hl a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k) :=
+theorem mem_splitC {k : ℕ} {j : Fin d → ℕ} : j ∈ splitC nm a b M ε A n0 f k ↔
+    j ∈ Act nm a b M ε A n0 f k ∧ ¬ hl nm a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k) :=
   Finset.mem_filter
 
-theorem leaf_or_split {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ Act a b M ε A n0 f k) :
-    j ∈ leaves a b M ε A n0 f k ∨ j ∈ splitC a b M ε A n0 f k := by
-  by_cases h : hl a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k)
+theorem leaf_or_split {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ Act nm a b M ε A n0 f k) :
+    j ∈ leaves nm a b M ε A n0 f k ∨ j ∈ splitC nm a b M ε A n0 f k := by
+  by_cases h : hl nm a b (n0 + k) ≤ A * rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k)
   · exact Or.inl (mem_leaves.2 ⟨hj, h⟩)
   · exact Or.inr (mem_splitC.2 ⟨hj, h⟩)
 
-theorem not_leaf_of_split {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ splitC a b M ε A n0 f k) :
-    j ∉ leaves a b M ε A n0 f k := fun h => (mem_splitC.1 hj).2 (mem_leaves.1 h).2
+theorem not_leaf_of_split {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ splitC nm a b M ε A n0 f k) :
+    j ∉ leaves nm a b M ε A n0 f k := fun h => (mem_splitC.1 hj).2 (mem_leaves.1 h).2
 
-theorem bet_le_ctr {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ Act a b M ε A n0 f k) :
-    bet a b M ε A n0 f k ≤ f (ctr a b (n0 + k) j) := by
+theorem bet_le_ctr {k : ℕ} {j : Fin d → ℕ} (hj : j ∈ Act nm a b M ε A n0 f k) :
+    bet nm a b M ε A n0 f k ≤ f (ctr a b (n0 + k) j) := by
   cases k with
   | zero => rw [bet_zero, Finset.fold_min_le]; exact Or.inr ⟨j, hj, le_rfl⟩
   | succ k => rw [bet_succ, Finset.fold_min_le]; exact Or.inr ⟨j, hj, le_rfl⟩
 
-theorem bet_succ_le (k : ℕ) : bet a b M ε A n0 f (k + 1) ≤ bet a b M ε A n0 f k := by
+theorem bet_succ_le (k : ℕ) : bet nm a b M ε A n0 f (k + 1) ≤ bet nm a b M ε A n0 f k := by
   rw [bet_succ, Finset.fold_min_le]; exact Or.inl le_rfl
 
-theorem bet_anti {k k' : ℕ} (h : k ≤ k') : bet a b M ε A n0 f k' ≤ bet a b M ε A n0 f k := by
+theorem bet_anti {k k' : ℕ} (h : k ≤ k') : bet nm a b M ε A n0 f k' ≤ bet nm a b M ε A n0 f k := by
   induction h with
   | refl => exact le_rfl
   | step _ ih => exact (bet_succ_le _).trans ih
 
-theorem Act_valid (_hab : ∀ k, a k < b k) (k : ℕ) : Act a b M ε A n0 f k ⊆ allCells (n0 + k) := by
+theorem Act_valid (_hab : ∀ k, a k < b k) (k : ℕ) : Act nm a b M ε A n0 f k ⊆ allCells (n0 + k) := by
   induction k with
   | zero => exact fun j hj => hj
   | succ k ih =>
@@ -380,7 +382,7 @@ theorem Act_valid (_hab : ∀ k, a k < b k) (k : ℕ) : Act a b M ε A n0 f k �
 
 /-- every evaluated value is ≥ m -/
 theorem bet_ge (hab : ∀ k, a k < b k) {m : ℝ} (hm : ∀ x ∈ Icc a b, m ≤ f x) (k : ℕ) :
-    m ≤ bet a b M ε A n0 f k := by
+    m ≤ bet nm a b M ε A n0 f k := by
   induction k with
   | zero =>
     rw [bet_zero, Finset.le_fold_min]
@@ -390,23 +392,23 @@ theorem bet_ge (hab : ∀ k, a k < b k) {m : ℝ} (hm : ∀ x ∈ Icc a b, m ≤
     rw [bet_succ, Finset.le_fold_min]
     exact ⟨ih, fun j hj => hm _ (cell_subset hab (Act_valid hab (k + 1) hj) (ctr_mem_cell hab _ _))⟩
 
-theorem Act_empty_succ {k : ℕ} (h : Act a b M ε A n0 f k = ∅) : Act a b M ε A n0 f (k + 1) = ∅ := by
+theorem Act_empty_succ {k : ℕ} (h : Act nm a b M ε A n0 f k = ∅) : Act nm a b M ε A n0 f (k + 1) = ∅ := by
   rw [Act_succ, splitC, h]; simp
 
-theorem Act_empty_of_le {k k' : ℕ} (hk : k ≤ k') (h : Act a b M ε A n0 f k = ∅) :
-    Act a b M ε A n0 f k' = ∅ := by
+theorem Act_empty_of_le {k k' : ℕ} (hk : k ≤ k') (h : Act nm a b M ε A n0 f k = ∅) :
+    Act nm a b M ε A n0 f k' = ∅ := by
   induction hk with
   | refl => exact h
   | step _ ih => exact Act_empty_succ ih
 
 /-- Phase 1 terminates (for every f) -/
 theorem exists_Act_empty (_hab : ∀ k, a k < b k) (_hd : 1 ≤ d) (hM : 0 < M) (hε : 0 < ε) (hA : 0 < A) :
-    ∃ k, Act a b M ε A n0 f k = ∅ := by
+    ∃ k, Act nm a b M ε A n0 f k = ∅ := by
   have hpos : 0 < A * ε / M := by positivity
-  have hlim : Tendsto (fun k : ℕ => hl a b (n0 + k)) atTop (𝓝 0) := by
+  have hlim : Tendsto (fun k : ℕ => hl nm a b (n0 + k)) atTop (𝓝 0) := by
     unfold hl
-    have : Tendsto (fun k : ℕ => Del a b / 2 * ((1 / 2) ^ n0 * (1 / 2) ^ k)) atTop
-        (𝓝 (Del a b / 2 * ((1 / 2) ^ n0 * 0))) :=
+    have : Tendsto (fun k : ℕ => Del nm a b / 2 * ((1 / 2) ^ n0 * (1 / 2) ^ k)) atTop
+        (𝓝 (Del nm a b / 2 * ((1 / 2) ^ n0 * 0))) :=
       (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num)).const_mul _ |>.const_mul _
     simp only [mul_zero] at this
     refine this.congr fun k => ?_
@@ -414,31 +416,31 @@ theorem exists_Act_empty (_hab : ∀ k, a k < b k) (_hd : 1 ≤ d) (hM : 0 < M) 
   obtain ⟨k, hk⟩ := (hlim.eventually (gt_mem_nhds hpos)).exists
   refine ⟨k + 1, ?_⟩
   rw [Act_succ]
-  have : splitC a b M ε A n0 f k = ∅ := by
+  have : splitC nm a b M ε A n0 f k = ∅ := by
     rw [Finset.eq_empty_iff_forall_notMem]
     intro j hj
     obtain ⟨hjA, hnot⟩ := mem_splitC.1 hj
     apply hnot
     have h1 := bet_le_ctr hjA
-    have h2 : ε / M ≤ rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k) := by
+    have h2 : ε / M ≤ rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k) := by
       unfold rho; exact div_le_div_of_nonneg_right (by linarith) hM.le
-    calc hl a b (n0 + k) ≤ A * ε / M := hk.le
+    calc hl nm a b (n0 + k) ≤ A * ε / M := hk.le
       _ = A * (ε / M) := by ring
       _ ≤ _ := mul_le_mul_of_nonneg_left h2 hA.le
   rw [this]; rfl
 
 theorem Act_K1 (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (hM : 0 < M) (hε : 0 < ε) (hA : 0 < A) :
-    Act a b M ε A n0 f (K1 a b M ε A n0 f) = ∅ :=
+    Act nm a b M ε A n0 f (K1 nm a b M ε A n0 f) = ∅ :=
   Nat.sInf_mem (exists_Act_empty hab hd hM hε hA)
 
-theorem Act_ne_of_lt_K1 {k : ℕ} (hk : k < K1 a b M ε A n0 f) : Act a b M ε A n0 f k ≠ ∅ :=
+theorem Act_ne_of_lt_K1 {k : ℕ} (hk : k < K1 nm a b M ε A n0 f) : Act nm a b M ε A n0 f k ≠ ∅ :=
   fun h => absurd (Nat.sInf_le h) (not_le.2 hk)
 
 /-! ### the chain of cells containing a point -/
 
 theorem chain_act (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x ∈ Icc a b) (k : ℕ)
-    (h : ∀ i < k, idx a b (n0 + i) x ∈ splitC a b M ε A n0 f i) :
-    idx a b (n0 + k) x ∈ Act a b M ε A n0 f k := by
+    (h : ∀ i < k, idx a b (n0 + i) x ∈ splitC nm a b M ε A n0 f i) :
+    idx a b (n0 + k) x ∈ Act nm a b M ε A n0 f k := by
   induction k with
   | zero => exact idx_valid _ _
   | succ k ih =>
@@ -446,14 +448,14 @@ theorem chain_act (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x ∈ Icc a
     exact ⟨_, h k (Nat.lt_succ_self k), idx_succ hab hx (n0 + k)⟩
 
 theorem chain_split (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x ∈ Icc a b) {k : ℕ}
-    (h : idx a b (n0 + (k + 1)) x ∈ Act a b M ε A n0 f (k + 1)) :
-    idx a b (n0 + k) x ∈ splitC a b M ε A n0 f k := by
+    (h : idx a b (n0 + (k + 1)) x ∈ Act nm a b M ε A n0 f (k + 1)) :
+    idx a b (n0 + k) x ∈ splitC nm a b M ε A n0 f k := by
   obtain ⟨j, hj, hjj⟩ := mem_Act_succ.1 h
   rwa [parent_unique (idx_succ hab hx (n0 + k)) hjj]
 
 theorem chain_split_of_lt (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x ∈ Icc a b) {k k' : ℕ}
-    (hkk : k < k') (h : idx a b (n0 + k') x ∈ Act a b M ε A n0 f k') :
-    idx a b (n0 + k) x ∈ splitC a b M ε A n0 f k := by
+    (hkk : k < k') (h : idx a b (n0 + k') x ∈ Act nm a b M ε A n0 f k') :
+    idx a b (n0 + k) x ∈ splitC nm a b M ε A n0 f k := by
   induction k' with
   | zero => omega
   | succ k' ih =>
@@ -464,11 +466,11 @@ theorem chain_split_of_lt (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x �
 
 /-- every point of D lies in a (closed) leaf -/
 theorem exists_leaf (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x ∈ Icc a b) {K : ℕ}
-    (hK : Act a b M ε A n0 f K = ∅) :
-    ∃ k < K, idx a b (n0 + k) x ∈ leaves a b M ε A n0 f k := by
+    (hK : Act nm a b M ε A n0 f K = ∅) :
+    ∃ k < K, idx a b (n0 + k) x ∈ leaves nm a b M ε A n0 f k := by
   by_contra hne
   push Not at hne
-  have : ∀ k ≤ K, (∀ i < k, idx a b (n0 + i) x ∈ splitC a b M ε A n0 f i) := by
+  have : ∀ k ≤ K, (∀ i < k, idx a b (n0 + i) x ∈ splitC nm a b M ε A n0 f i) := by
     intro k hk
     induction k with
     | zero => intro i hi; omega
@@ -484,9 +486,9 @@ theorem exists_leaf (hab : ∀ k, a k < b k) {x : Fin d → ℝ} (hx : x ∈ Icc
   have := chain_act hab hx K (this K le_rfl)
   rw [hK] at this; simp at this
 
-/-- half-open leaves are pairwise disjoint -/
+/-- half-open leaves nm are pairwise disjoint -/
 theorem leaf_unique (hab : ∀ k, a k < b k) {x : Fin d → ℝ} {k k' : ℕ} {j j' : Fin d → ℕ}
-    (hj : j ∈ leaves a b M ε A n0 f k) (hj' : j' ∈ leaves a b M ε A n0 f k')
+    (hj : j ∈ leaves nm a b M ε A n0 f k) (hj' : j' ∈ leaves nm a b M ε A n0 f k')
     (hx : x ∈ cellO a b (n0 + k) j) (hx' : x ∈ cellO a b (n0 + k') j') : k = k' ∧ j = j' := by
   have hjv := Act_valid hab k (leaves_subset k hj)
   have hjv' := Act_valid hab k' (leaves_subset k' hj')
@@ -510,10 +512,11 @@ section Phase23
 
 open scoped Classical
 
-variable {d : ℕ} (a b : Fin d → ℝ) (M ε A : ℝ) (n0 : ℕ) (T η : ℝ) (CT : Finset (Fin d → ℝ))
+variable {d : ℕ} (nm : BoxNorm d) (a b : Fin d → ℝ) (M ε A : ℝ) (n0 : ℕ) (T η : ℝ) (CT : Finset (Fin d → ℝ))
   (nstar : ℕ) (f : (Fin d → ℝ) → ℝ)
 
-/-- coordinatewise projection onto the box [lo, hi] -/
+/-- coordinatewise projection onto the box [lo, hi]; it does not increase the distance to the
+points of the box, because the norm is monotone in the absolute values of the coordinates -/
 def clampv (lo hi x : Fin d → ℝ) : Fin d → ℝ := fun k => max (lo k) (min (hi k) (x k))
 
 /-- Phase 2 points of the leaf (n, j) with radius r = (1−η)ρ: ∏⌈side_k/(Tr)⌉ cubes of side Tr,
@@ -524,33 +527,33 @@ noncomputable def leafPts (n : ℕ) (j : Fin d → ℕ) (ρ : ℝ) : List (Fin d
       (fun k => clo a b n j k + T * ((1 - η) * ρ) * p.1 k + (1 - η) * ρ * p.2 k))
 
 noncomputable def phase1 : List (Fin d → ℝ) :=
-  (List.range (K1 a b M ε A n0 f)).flatMap
-    (fun k => (Act a b M ε A n0 f k).toList.map (ctr a b (n0 + k)))
+  (List.range (K1 nm a b M ε A n0 f)).flatMap
+    (fun k => (Act nm a b M ε A n0 f k).toList.map (ctr a b (n0 + k)))
 
 noncomputable def phase2 : List (Fin d → ℝ) :=
-  (List.range (K1 a b M ε A n0 f)).flatMap (fun k => (leaves a b M ε A n0 f k).toList.flatMap
-    (fun j => leafPts a b T η CT (n0 + k) j (rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k))))
+  (List.range (K1 nm a b M ε A n0 f)).flatMap (fun k => (leaves nm a b M ε A n0 f k).toList.flatMap
+    (fun j => leafPts a b T η CT (n0 + k) j (rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k))))
 
-noncomputable def L12 : List (Fin d → ℝ) := phase1 a b M ε A n0 f ++ phase2 a b M ε A n0 T η CT f
+noncomputable def L12 : List (Fin d → ℝ) := phase1 nm a b M ε A n0 f ++ phase2 nm a b M ε A n0 T η CT f
 
 /-- best value after Phases 1–2 -/
-noncomputable def beta12 : ℝ := sInf (f '' {p | p ∈ L12 a b M ε A n0 T η CT f})
+noncomputable def beta12 : ℝ := sInf (f '' {p | p ∈ L12 nm a b M ε A n0 T η CT f})
 
-/-- Phase 3 test: do the balls {x : M d1(x,s) ≤ f(s) − β + ε} cover D? -/
-def coverOK : Prop := ∀ x ∈ Icc a b, ∃ p ∈ L12 a b M ε A n0 T η CT f,
-  M * d1 x p ≤ f p - beta12 a b M ε A n0 T η CT f + ε
+/-- Phase 3 test: do the balls {x : M ndist(x,s) ≤ f(s) − β + ε} cover D? -/
+def coverOK : Prop := ∀ x ∈ Icc a b, ∃ p ∈ L12 nm a b M ε A n0 T η CT f,
+  M * ndist nm x p ≤ f p - beta12 nm a b M ε A n0 T η CT f + ε
 
 noncomputable def phase3 : List (Fin d → ℝ) :=
-  if coverOK a b M ε A n0 T η CT f then [] else (allCells nstar).toList.map (ctr a b nstar)
+  if coverOK nm a b M ε A n0 T η CT f then [] else (allCells nstar).toList.map (ctr a b nstar)
 
 /-- all evaluated points, in order -/
 noncomputable def allPts : List (Fin d → ℝ) :=
-  L12 a b M ε A n0 T η CT f ++ phase3 a b M ε A n0 T η CT nstar f
+  L12 nm a b M ε A n0 T η CT f ++ phase3 nm a b M ε A n0 T η CT nstar f
 
 /-- the returned point: the best evaluated point -/
-noncomputable def xhat : Fin d → ℝ := ((allPts a b M ε A n0 T η CT nstar f).argmin f).getD a
+noncomputable def xhat : Fin d → ℝ := ((allPts nm a b M ε A n0 T η CT nstar f).argmin f).getD a
 
-variable {a b M ε A n0 T η CT nstar f}
+variable {nm} {a b M ε A n0 T η CT nstar f}
 
 theorem leafPts_length (n : ℕ) (j : Fin d → ℕ) (ρ : ℝ) :
     (leafPts a b T η CT n j ρ).length =
@@ -572,33 +575,33 @@ theorem abs_clampv_le {lo hi x z : Fin d → ℝ} (hz : z ∈ Icc lo hi) (k : Fi
     · rw [max_eq_right h']
     · rw [max_eq_left h', abs_of_nonneg (by linarith), abs_of_nonneg (by linarith)]; linarith
 
-theorem d1_clampv_le {lo hi x z : Fin d → ℝ} (hz : z ∈ Icc lo hi) :
-    d1 z (clampv lo hi x) ≤ d1 z x :=
-  Finset.sum_le_sum fun k _ => abs_clampv_le hz k
+theorem ndist_clampv_le {lo hi x z : Fin d → ℝ} (hz : z ∈ Icc lo hi) :
+    ndist nm z (clampv lo hi x) ≤ ndist nm z x :=
+  ndist_mono nm fun k => abs_clampv_le hz k
 
 theorem clo_le_chi (hab : ∀ k, a k < b k) (n : ℕ) (j : Fin d → ℕ) : clo a b n j ≤ chi a b n j := by
   intro k; simp only [clo, chi]; nlinarith [cside_pos hab n k]
 
 theorem K1_pos (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (hM : 0 < M) (hε : 0 < ε) (hA : 0 < A) :
-    0 < K1 a b M ε A n0 f := by
+    0 < K1 nm a b M ε A n0 f := by
   by_contra h
   push Not at h
-  have h0 : K1 a b M ε A n0 f = 0 := by omega
-  have := Act_K1 (n0 := n0) (f := f) hab hd hM hε hA
+  have h0 : K1 nm a b M ε A n0 f = 0 := by omega
+  have := Act_K1 (nm := nm) (n0 := n0) (f := f) hab hd hM hε hA
   rw [h0, Act_zero] at this
   have hne : (allCells (d := d) n0).Nonempty := ⟨fun _ => 0, by rw [mem_allCells]; intro k; positivity⟩
   rw [this] at hne; simp at hne
 
-theorem mem_phase1 {p : Fin d → ℝ} : p ∈ phase1 a b M ε A n0 f ↔
-    ∃ k < K1 a b M ε A n0 f, ∃ j ∈ Act a b M ε A n0 f k, p = ctr a b (n0 + k) j := by
+theorem mem_phase1 {p : Fin d → ℝ} : p ∈ phase1 nm a b M ε A n0 f ↔
+    ∃ k < K1 nm a b M ε A n0 f, ∃ j ∈ Act nm a b M ε A n0 f k, p = ctr a b (n0 + k) j := by
   simp only [phase1, List.mem_flatMap, List.mem_range, List.mem_map, Finset.mem_toList]
   constructor
   · rintro ⟨k, hk, j, hj, rfl⟩; exact ⟨k, hk, j, hj, rfl⟩
   · rintro ⟨k, hk, j, hj, rfl⟩; exact ⟨k, hk, j, hj, rfl⟩
 
-theorem mem_phase2 {p : Fin d → ℝ} : p ∈ phase2 a b M ε A n0 T η CT f ↔
-    ∃ k < K1 a b M ε A n0 f, ∃ j ∈ leaves a b M ε A n0 f k,
-      p ∈ leafPts a b T η CT (n0 + k) j (rho a b M ε f (n0 + k) j (bet a b M ε A n0 f k)) := by
+theorem mem_phase2 {p : Fin d → ℝ} : p ∈ phase2 nm a b M ε A n0 T η CT f ↔
+    ∃ k < K1 nm a b M ε A n0 f, ∃ j ∈ leaves nm a b M ε A n0 f k,
+      p ∈ leafPts a b T η CT (n0 + k) j (rho a b M ε f (n0 + k) j (bet nm a b M ε A n0 f k)) := by
   simp only [phase2, List.mem_flatMap, List.mem_range, Finset.mem_toList]
 
 theorem leafPts_subset (hab : ∀ k, a k < b k) {n : ℕ} {j : Fin d → ℕ} (hj : j ∈ allCells n) (ρ : ℝ)
@@ -608,7 +611,7 @@ theorem leafPts_subset (hab : ∀ k, a k < b k) {n : ℕ} {j : Fin d → ℕ} (h
   exact cell_subset hab hj (clampv_mem (clo_le_chi hab n j) _)
 
 theorem allPts_subset (hab : ∀ k, a k < b k) {p : Fin d → ℝ}
-    (hp : p ∈ allPts a b M ε A n0 T η CT nstar f) : p ∈ Icc a b := by
+    (hp : p ∈ allPts nm a b M ε A n0 T η CT nstar f) : p ∈ Icc a b := by
   simp only [allPts, L12, List.mem_append] at hp
   rcases hp with (hp | hp) | hp
   · obtain ⟨k, -, j, hj, rfl⟩ := mem_phase1.1 hp
@@ -623,53 +626,53 @@ theorem allPts_subset (hab : ∀ k, a k < b k) {p : Fin d → ℝ}
       exact cell_subset hab hj (ctr_mem_cell hab _ _)
 
 theorem allPts_ne_nil (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (hM : 0 < M) (hε : 0 < ε) (hA : 0 < A) :
-    allPts a b M ε A n0 T η CT nstar f ≠ [] := by
-  have hK := K1_pos (n0 := n0) (f := f) hab hd hM hε hA
-  have hmem : ctr a b (n0 + 0) (fun _ => 0) ∈ phase1 a b M ε A n0 f :=
+    allPts nm a b M ε A n0 T η CT nstar f ≠ [] := by
+  have hK := K1_pos (nm := nm) (n0 := n0) (f := f) hab hd hM hε hA
+  have hmem : ctr a b (n0 + 0) (fun _ => 0) ∈ phase1 nm a b M ε A n0 f :=
     mem_phase1.2 ⟨0, hK, fun _ => 0, by rw [Act_zero, mem_allCells]; intro k; positivity, rfl⟩
   intro h
-  have : ctr a b (n0 + 0) (fun _ => 0) ∈ allPts a b M ε A n0 T η CT nstar f := by
+  have : ctr a b (n0 + 0) (fun _ => 0) ∈ allPts nm a b M ε A n0 T η CT nstar f := by
     simp only [allPts, L12, List.mem_append]; exact Or.inl (Or.inl hmem)
   rw [h] at this; simp at this
 
 theorem xhat_spec (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (hM : 0 < M) (hε : 0 < ε) (hA : 0 < A) :
-    xhat a b M ε A n0 T η CT nstar f ∈ allPts a b M ε A n0 T η CT nstar f ∧
-      ∀ p ∈ allPts a b M ε A n0 T η CT nstar f, f (xhat a b M ε A n0 T η CT nstar f) ≤ f p := by
-  have hne := allPts_ne_nil (n0 := n0) (T := T) (η := η) (CT := CT) (nstar := nstar) (f := f)
+    xhat nm a b M ε A n0 T η CT nstar f ∈ allPts nm a b M ε A n0 T η CT nstar f ∧
+      ∀ p ∈ allPts nm a b M ε A n0 T η CT nstar f, f (xhat nm a b M ε A n0 T η CT nstar f) ≤ f p := by
+  have hne := allPts_ne_nil (nm := nm) (n0 := n0) (T := T) (η := η) (CT := CT) (nstar := nstar) (f := f)
     hab hd hM hε hA
   obtain ⟨m, hm⟩ := Option.ne_none_iff_exists'.1
-    (fun h : List.argmin f (allPts a b M ε A n0 T η CT nstar f) = none => hne (List.argmin_eq_none.1 h))
-  have hx : xhat a b M ε A n0 T η CT nstar f = m := by simp [xhat, hm]
+    (fun h : List.argmin f (allPts nm a b M ε A n0 T η CT nstar f) = none => hne (List.argmin_eq_none.1 h))
+  have hx : xhat nm a b M ε A n0 T η CT nstar f = m := by simp [xhat, hm]
   rw [hx]
   exact ⟨List.argmin_mem hm, fun p hp => List.le_of_mem_argmin hp hm⟩
 
-/-- the final covering property: the balls {M d1(x,s) ≤ f(s) − f(x̂) + ε} cover D -/
+/-- the final covering property: the balls {M ndist(x,s) ≤ f(s) − f(x̂) + ε} cover D -/
 theorem final_cover (hab : ∀ k, a k < b k) (hd : 1 ≤ d) (hM : 0 < M) (hε : 0 < ε) (hA : 0 < A)
-    (hnstar : hl a b nstar ≤ ε / M) :
-    ∀ x ∈ Icc a b, ∃ p ∈ allPts a b M ε A n0 T η CT nstar f,
-      M * d1 x p ≤ f p - f (xhat a b M ε A n0 T η CT nstar f) + ε := by
+    (hnstar : hl nm a b nstar ≤ ε / M) :
+    ∀ x ∈ Icc a b, ∃ p ∈ allPts nm a b M ε A n0 T η CT nstar f,
+      M * ndist nm x p ≤ f p - f (xhat nm a b M ε A n0 T η CT nstar f) + ε := by
   intro x hx
   obtain ⟨hxm, hxmin⟩ := xhat_spec (n0 := n0) (T := T) (η := η) (CT := CT) (nstar := nstar) (f := f)
     hab hd hM hε hA
-  by_cases hc : coverOK a b M ε A n0 T η CT f
+  by_cases hc : coverOK nm a b M ε A n0 T η CT f
   · obtain ⟨p, hp, hpx⟩ := hc x hx
-    have hp' : p ∈ allPts a b M ε A n0 T η CT nstar f := by
+    have hp' : p ∈ allPts nm a b M ε A n0 T η CT nstar f := by
       simp only [allPts, List.mem_append]; exact Or.inl hp
     refine ⟨p, hp', hpx.trans ?_⟩
-    have : f (xhat a b M ε A n0 T η CT nstar f) ≤ beta12 a b M ε A n0 T η CT f := by
+    have : f (xhat nm a b M ε A n0 T η CT nstar f) ≤ beta12 nm a b M ε A n0 T η CT f := by
       refine le_csInf ⟨f p, mem_image_of_mem f hp⟩ ?_
       rintro _ ⟨q, hq, rfl⟩
       exact hxmin q (by simp only [allPts, List.mem_append]; exact Or.inl hq)
     linarith
   · set j := idx a b nstar x
     have hjv : j ∈ allCells nstar := idx_valid _ _
-    have hmem : ctr a b nstar j ∈ allPts a b M ε A n0 T η CT nstar f := by
+    have hmem : ctr a b nstar j ∈ allPts nm a b M ε A n0 T η CT nstar f := by
       simp only [allPts, phase3, if_neg hc, List.mem_append, List.mem_map, Finset.mem_toList]
       exact Or.inr ⟨j, hjv, rfl⟩
     refine ⟨_, hmem, ?_⟩
-    have h1 := d1_ctr_le hab (mem_cell_idx hab hx nstar)
-    have h2 : M * d1 x (ctr a b nstar j) ≤ ε := by
-      calc M * d1 x (ctr a b nstar j) ≤ M * (ε / M) :=
+    have h1 := ndist_ctr_le (nm := nm) hab (mem_cell_idx hab hx nstar)
+    have h2 : M * ndist nm x (ctr a b nstar j) ≤ ε := by
+      calc M * ndist nm x (ctr a b nstar j) ≤ M * (ε / M) :=
             mul_le_mul_of_nonneg_left (h1.trans hnstar) hM.le
         _ = ε := by field_simp
     linarith [hxmin _ hmem]
