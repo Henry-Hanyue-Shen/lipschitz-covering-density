@@ -84,4 +84,4 @@ The Lean definitions, statements and proofs and the Rust program were written wi
 
 ## Licence and citation
 
-The code is under the [MIT licence](LICENSE). Citation data are in [CITATION.cff](CITATION.cff).
+The code is under [the MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Citation data are in [CITATION.cff](CITATION.cff).

@@ -5,5 +5,5 @@ authors:
   - family-names: Shen
     given-names: "Henry H."
     affiliation: "Stevens Institute of Technology"
-license: MIT
+license-url: "https://github.com/Henry-Hanyue-Shen/lipschitz-covering-density/blob/main/LICENSE"
 repository-code: "https://github.com/Henry-Hanyue-Shen/lipschitz-covering-density"

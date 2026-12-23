@@ -2,7 +2,7 @@
 name = "covering-figure"
 version = "1.0.0"
 edition = "2021"
-license = "MIT"
+license-file = "../LICENSE"
 description = "Draws Fig. 1 of Covering Density and the Least Number of Samples in Lipschitz Minimization"
 
 [dependencies]
